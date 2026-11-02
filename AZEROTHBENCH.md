@@ -1,3 +1,5 @@
+> **Superseded in part:** current agent plans are on [Agents and evals](Agents-and-Evals). This page keeps the original fork contract.
+
 # AzerothBench client fork
 
 ## Scope

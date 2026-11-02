@@ -5,10 +5,11 @@ Reference notes for developers working on WrathPlus, a native 3.3.5a (build 1234
 Getting started lives in the repo: [Client setup](https://github.com/artivus-labs/wrathplus/blob/main/docs/CLIENT-SETUP.md) · [Contributing](https://github.com/artivus-labs/wrathplus/blob/main/docs/CONTRIBUTING.md). Open work is tracked in [issues](https://github.com/artivus-labs/wrathplus/issues) and on the [WrathPlus project board](https://github.com/users/artivus-labs/projects/4).
 
 ## Project and method
+- [Agents and evals](Agents-and-Evals) — how AI agents play WrathPlus, and the WrathBench plan
 - [AZEROTHBENCH](AZEROTHBENCH) — AzerothBench client fork
-- [METHOD](https://github.com/artivus-labs/wrathplus/blob/main/docs/METHOD.md) — METHOD — how benilla is built
+- [METHOD](https://github.com/artivus-labs/wrathplus/blob/main/docs/METHOD.md) — how WrathPlus is built
 - [EXPERIENCE](EXPERIENCE) — Client experience
-- [MAP](https://github.com/artivus-labs/wrathplus/blob/main/docs/MAP.md) — benilla — generated map
+- [MAP](https://github.com/artivus-labs/wrathplus/blob/main/docs/MAP.md) — generated map of crates and subsystems
 - [DESCRIPTOR-SOURCES](DESCRIPTOR-SOURCES) — Descriptor table provenance
 - [QUALITY-GATES-ACTIVATION](QUALITY-GATES-ACTIVATION) — Quality gates: fresh baselines and activation plan
 
