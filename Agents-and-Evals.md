@@ -58,7 +58,25 @@ model handles realtime choices from the event stream. The world never pauses.
 | WrathBench run records | `agents/wrathbench/` (writes `meta.json`, `run.sqlite`, heartbeat, trajectory) | [#66](https://github.com/artivus-labs/wrathplus/issues/66) |
 | Eval server presets | `packaging/server` and the launcher's profiles | [#67](https://github.com/artivus-labs/wrathplus/issues/67) |
 
-## What exists today
+## Status (2026-11-02)
+
+Built, in review: the control port, headless client and MCP server ([#71](https://github.com/artivus-labs/wrathplus/pull/71)); the web view ([#72](https://github.com/artivus-labs/wrathplus/pull/72)); the launcher's Agents page ([#73](https://github.com/artivus-labs/wrathplus/pull/73)); the Lua agent environment with `wp.engine` and `wp.values` ([#74](https://github.com/artivus-labs/wrathplus/pull/74)). Verified live on a headless client: login, realm and character creation from Lua, movement, chat, screenshots, the web view, and an engine-driven module running from `autoexec` and hot-reloaded.
+
+Quick reference for a running agent client:
+
+| | |
+|---|---|
+| Start | `WOW_HEADLESS=1 WOW_AGENT_TOKEN=… wrathplus --server … --account … --password-env VAR --agent-port 17950` (or the launcher's Agents page) |
+| Lua | `POST /lua` (body = chunk); movement verbs work |
+| Frames | `GET /screenshot?scale=0.5` (PNG) |
+| Events | `GET /events?since=N&wait_ms=25000` |
+| Watch | `http://127.0.0.1:17950/view?token=…` |
+| Modules | `GET/PUT/DELETE /files/<name>`; `require("name")`, `AgentReload("name")`, `autoexec` |
+| Built-ins | `require("wp.engine")`, `require("wp.values")` |
+
+Gotchas: a new character starts in its intro cinematic (`StopCinematic()`); logging in without `--realm` waits at the realm list (`ChangeRealm(1, 1)`); [#70](https://github.com/artivus-labs/wrathplus/issues/70).
+
+## What existed before this work
 
 - **Lua:** Lua 5.1 with about 1,090 API functions, no taint model by design: `issecure()` is
   always true and protected calls (target, cast, use action, interact) work from any script.
