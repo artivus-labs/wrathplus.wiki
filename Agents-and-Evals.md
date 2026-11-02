@@ -92,6 +92,18 @@ Gotchas: a new character starts in its intro cinematic (`StopCinematic()`); logg
 The earlier control contract is on [AZEROTHBENCH](AZEROTHBENCH); this page supersedes its
 plans where they differ (for example, the web view and per-agent clients).
 
+## Three tiers (Shannon, 2026-11-02)
+
+An agent is three loops at three speeds, each able to reach down into the one below:
+
+| Tier | Speed | What it does | Today |
+|---|---|---|---|
+| **Realtime** | every frame | A state machine / behaviour tree in the client's Lua, in the spirit of Playerbots but built for intervention at tricky decision boundaries: fighting, looting, following, walking a route, pathing to nodes. Mechanical. | `wp.engine` modules the agent writes (#46) |
+| **Fast decision / policy** | ~1 s | Jev ([TypeSafe System One](https://typesafe.ai/blog/introducing-system-one-models-and-jev)): picks among the planner's intents given the plan and a compact game state; makes the trickier calls where information is limited; ranks priorities; is fast enough to drive low-level actions directly when they are fiddly to encode. Flags when the plan has stalled. | `agents/example` `policy.ts` (choice over intents + a stalled noul) |
+| **Slow reasoning** | turns, with thinking | An LLM (Sonnet 5.5) plans and strategises, sets the plan and the intents for the fast tier, and extends the realtime tier: new behaviours, new handling for states it learns about (stop standing in the fire: update the combat strategy to check for it and move). | `agents/example` planner, `set_plan` / `fast_loop_status` tools |
+
+Example: a quest giver nearby is a realtime matter (walk over, take it, if not in combat). Levelling a profession through the auction house is the planner's: "mine, smelt, sell what I don't need, buy materials, craft to level". Jev takes that plan and picks intents step by step (and the occasional fiddly low-level action), while pathing to nodes and selecting them stays mechanical.
+
 ## The agent engine: Playerbots as template
 
 mod-playerbots' engine (`src/Bot/Engine`, about 2.5k lines of its 264k) is the starting point
