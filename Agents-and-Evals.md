@@ -4,6 +4,7 @@ How AI agents play WrathPlus, and how WrathPlus becomes the simulation environme
 [WrathBench](https://github.com/Shard/WrathBench). Work is tracked in the
 [roadmap issue](https://github.com/artivus-labs/wrathplus/issues/69) and on the
 [project board](https://github.com/users/artivus-labs/projects/4) (label `area:agents`).
+The WrathBench integration plan (2026-11-29) is in [WrathBench integration](WrathBench-Integration), epic #240.
 
 ## Decisions (2026-11-02)
 
