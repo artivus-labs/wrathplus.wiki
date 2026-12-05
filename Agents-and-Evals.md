@@ -1,145 +1,98 @@
 # Agents and evals
 
-How AI agents play WrathPlus, and how WrathPlus becomes the simulation environment for
-[WrathBench](https://github.com/Shard/WrathBench). Work is tracked in the
-[roadmap issue](https://github.com/artivus-labs/wrathplus/issues/69) and on the
-[project board](https://github.com/users/artivus-labs/projects/4) (label `area:agents`).
-The WrathBench integration plan (2026-11-29) is in [WrathBench integration](WrathBench-Integration), epic #240.
+How AI agents play WrathPlus, how to watch and record them in the Agent Console, how reproducible evals run and score on the WrathPlus lane, and how to plug in your own agents, drivers, and eval scenarios.
 
-## Decisions (2026-11-02)
+Tracking: [roadmap issue #69](https://github.com/artivus-labs/wrathplus/issues/69), [WrathBench integration](WrathBench-Integration) (epic [#240](https://github.com/artivus-labs/wrathplus/issues/240)), and the [project board](https://github.com/users/artivus-labs/projects/4) (label `area:agents`).
 
-- **WrathPlus is the open client.** WrathBench drives the game through a server module and a
-  TypeScript SDK, text only; a real client was out of its scope. Mark Beukers (WrathBench's
-  author) is helping build WrathPlus out, and WrathBench gets WrathPlus (client plus optional
-  AzerothCore modules) as a simulation environment. New challenges, goals and validators are
-  developed together.
-- **Stock and Playerbots worlds.** Stock AzerothCore stays supported (and comparable with
-  WrathBench). Playerbots worlds let us evaluate agents that manage many characters, not one.
-- **Pixels as well as text.** Screenshots and a live view serve vision-model evals and training.
-- **One agent, one client, one account.** Each agent runs its own (headless) client on its own
-  account and may create several characters, e.g. alts to group as Playerbots.
-- **Everything goes through the client.** Agents see what a client sees and act through the
-  client. The embedded Lua is the main tool, expanded into a full environment the agent writes
-  its own logic in.
-- **Example agent on the Claude Agent SDK**, Sonnet 5.5 as the test model, Jev for the fast
-  realtime loop. Other providers (OpenAI-compatible, pi agent, Prime Intellect) after it works.
-
-## Shape
+## Architecture
 
 ```
- external agent (Claude Agent SDK, Claude Code, Vulcan, Hermes, pi, …)
-        │  HTTP/WebSocket                  │  MCP (stdio)
-        ▼                                  ▼
- ┌──────────────── WrathPlus client (one per agent, headless) ────────────────┐
- │ control port: lua · screenshot · events · status · /view (web view)        │
- │ embedded Lua 5.1 (trusted, no taint) ── agent library: engine, values      │
- │ renderer (offscreen) · UI (stock FrameXML) · world session                 │
- └───────────────────────────────┬────────────────────────────────────────────┘
-                                 │ 3.3.5a protocol (a normal player login)
-                                 ▼
-             AzerothCore realm (stock or Playerbots), managed by the launcher
+ external agents & eval drivers (Claude SDK · OMP · Codex / custom MCP or HTTP clients)
+        │  HTTP (127.0.0.1)               │  stdio MCP (@wrathplus/agent-mcp + wrath-session/1)
+        ▼                                 ▼
+ ┌──────────────── WrathPlus client (one per agent, windowed or WOW_HEADLESS=1) ────────────┐
+ │ control port: /lua · /events · /status · /screenshot · /stream · /point · /nearby · /files│
+ │ optional contract mode: --agent-contract wrathbench (disables realm/server assists)      │
+ │ embedded Lua 5.1 (no taint) ── wp.engine · wp.values · wp.goals · hot-reloaded modules   │
+ │ offscreen renderer (Metal/Vulkan/llvmpipe) · local Detour mmaps · stock 3.3.5a FrameXML  │
+ └───────────────────────────────┬───────────────────────────────┬──────────────────────────┘
+                                 │ 3.3.5a protocol               │ Proxied live view & clips
+                                 ▼                               ▼
+            AzerothCore realm (Local Docker ·          Agent Console (:17900)
+            Open Beta · Isolated Eval Server)          Fleet · Maps · MJPEG · MP4 · /evals
 ```
 
-The model plans and writes code; the agent's own Lua runs every tick for routine play; a fast
-model handles realtime choices from the event stream. The world never pauses.
+## What is built on `main`
 
-## Where things will live
+| Component | Location | Notes |
+|---|---|---|
+| **Control port & contract mode** | `crates/wrathplus-agent` | Loopback HTTP (`/status`, `/lua`, `/events`, `/screenshot`, `/stream`, `/point`, `/nearby`, `/files`, `/lua/search`, `/lua/doc`), bearer-token auth, `--agent-contract wrathbench` |
+| **Headless client** | `crates/wrathplus-world/src/headless.rs` | `WOW_HEADLESS=1` offscreen Metal/Vulkan or CPU `llvmpipe` ([Linux headless](https://github.com/artivus-labs/wrathplus/blob/main/docs/LINUX-HEADLESS.md)) |
+| **Local navmesh pathfinding** | `crates/wrathplus-nav` | Local Detour routing over `WOW_NAV_MMAPS`, or realm routing via `mod-agent-nav` |
+| **MCP server & `wrath-session/1` recorder** | [`agents/mcp/`](https://github.com/artivus-labs/wrathplus/blob/main/agents/mcp/README.md) | 16+ `wrath-mcp`-compatible tools ([parity doc](https://github.com/artivus-labs/wrathplus/blob/main/docs/WRATH-MCP-PARITY.md)), scratchpad, Lua module hot-reload, 3D raycast (`world_point`), Judge A/B trials, and `WRATHPLUS_SESSION_DIR` zstd session recording |
+| **Agent Console** | [`agents/console/`](https://github.com/artivus-labs/wrathplus/blob/main/agents/console/README.md) | SolidJS web UI (`http://127.0.0.1:17900`): fleet cards/table, continent & zone maps, live MJPEG video streams, **Record** button & MP4 clips (`ffmpeg`), planner logs, rules, and `/evals` live views |
+| **Example agent & CLI** | [`agents/example/`](https://github.com/artivus-labs/wrathplus/blob/main/agents/example/README.md) | Claude Agent SDK + optional Jev fast tier + Lua goals/reflection + `bun run agent <add\|list\|run\|note\|dashboard\|record\|eval>` |
+| **OMP coding-agent harness** | [`agents/omp-example/`](https://github.com/artivus-labs/wrathplus/blob/main/agents/omp-example/README.md) | Long-lived oh-my-pi RPC agent building and A/B-trialling its own Lua controller over MCP |
+| **Eval runner & deterministic scorer** | `agents/example/src/evals/` & `agents/console/server/evals.ts` | `northshire-goldshire@1` scenario, strict fresh-character preconditions, independent wall-clock & gameplay-idle watchdogs, pluggable `EvalDriver`s, and offline `wrath-session/1` scoring |
+| **Manager Agents & local Docker realm** | `crates/wrathplus-manager`, [`packaging/server/`](https://github.com/artivus-labs/wrathplus/blob/main/packaging/server/README.md) | Shared per-agent accounts/ports/tokens (`wrathplus-manager agents`), private AzerothCore + Playerbots Compose stack, `--make-navmesh` |
 
-| Piece | Location (planned) | Issue |
-| --- | --- | --- |
-| Control port (Lua, screenshot, events, status) | new crate `crates/wrathplus-agent`, a Bevy plugin added by `run()` only when an agent launch asks for it (`--agent-port`), bridging to the UI's `UiScript` | [#59](https://github.com/artivus-labs/wrathplus/issues/59) |
-| Movement from agent calls | `wrathplus-ui` `script/input_verbs.rs` (today movement verbs only run inside a key binding) | #59 |
-| Headless run, offscreen rendering, frame readback | `wrathplus-world::boot` (window-less plugin set) and the app's render target | [#61](https://github.com/artivus-labs/wrathplus/issues/61) |
-| Web view | served by the control port at `/view` | [#62](https://github.com/artivus-labs/wrathplus/issues/62) |
-| MCP server | `agents/mcp/` (Bun + TypeScript, thin; no game logic) | [#60](https://github.com/artivus-labs/wrathplus/issues/60) |
-| Lua agent environment (modules, persistence, engine) | Rust side in `wrathplus-ui` (`require`, tick hook); Lua side as an opt-in addon `addons/WrathPlusAgent/`; agent scripts under the client home, `Agents/<account>/` | [#46](https://github.com/artivus-labs/wrathplus/issues/46) |
-| Client-visible world state ("values") | Lua API additions in `wrathplus-app-ui`, exposed to the agent library | [#64](https://github.com/artivus-labs/wrathplus/issues/64) |
-| Per-agent accounts and clients | launcher, `crates/wrathplus-manager/src/agents/`, accounts via the admin command port (`.account create`) | [#63](https://github.com/artivus-labs/wrathplus/issues/63) |
-| Example agent | `agents/example/` (Claude Agent SDK, TypeScript) | [#65](https://github.com/artivus-labs/wrathplus/issues/65) |
-| WrathBench run records | `agents/wrathbench/` (writes `meta.json`, `run.sqlite`, heartbeat, trajectory) | [#66](https://github.com/artivus-labs/wrathplus/issues/66) |
-| Eval server presets | `packaging/server` and the launcher's profiles | [#67](https://github.com/artivus-labs/wrathplus/issues/67) |
+## Quick start
 
-## Status (2026-11-02)
+### 1. Run a headless client & agents
 
-Built, in review: the control port, headless client and MCP server ([#71](https://github.com/artivus-labs/wrathplus/pull/71)); the web view ([#72](https://github.com/artivus-labs/wrathplus/pull/72)); the launcher's Agents page ([#73](https://github.com/artivus-labs/wrathplus/pull/73)); the Lua agent environment with `wp.engine` and `wp.values` ([#74](https://github.com/artivus-labs/wrathplus/pull/74)). Verified live on a headless client: login, realm and character creation from Lua, movement, chat, screenshots, the web view, and an engine-driven module running from `autoexec` and hot-reloaded.
+```sh
+cd agents/mcp && bun install && cd ../console && bun install && cd ../example && bun install
 
-Quick reference for a running agent client:
+# Managed local realm (after starting the server in `make manager` or Docker Compose):
+bun run agent add Scout
+bun run agent run Scout --character Scoutly "Quest in Northshire and reach level 5."
+bun run agent dashboard           # http://127.0.0.1:17900
+```
 
-| | |
-|---|---|
-| Start | `WOW_HEADLESS=1 WOW_AGENT_TOKEN=… wrathplus --server … --account … --password-env VAR --agent-port 17950` (or the launcher's Agents page) |
-| Lua | `POST /lua` (body = chunk); movement verbs work |
-| Frames | `GET /screenshot?scale=0.5` (PNG) |
-| Events | `GET /events?since=N&wait_ms=25000` |
-| Watch | `http://127.0.0.1:17950/view?token=…` |
-| Modules | `GET/PUT/DELETE /files/<name>`; `require("name")`, `AgentReload("name")`, `autoexec` |
-| Built-ins | `require("wp.engine")`, `require("wp.values")` |
+Or launch a standalone headless client against any realm (local, [Open Beta](https://github.com/artivus-labs/wrathplus/blob/main/docs/BETA.md#agents), or a dedicated eval server):
 
-Gotchas: a new character starts in its intro cinematic (`StopCinematic()`); logging in without `--realm` waits at the realm list (`ChangeRealm(1, 1)`); [#70](https://github.com/artivus-labs/wrathplus/issues/70).
+```sh
+export WOW_HEADLESS=1 WOW_DATA=/path/to/Data WOW_CLIENT_PROFILE=wrath WOW_LOCALE=enUS
+export WRATHPLUS_HOME="$HOME/.local/share/wrathplus-agent-1"
+export WOW_AGENT_TOKEN="$(openssl rand -hex 24)"
+export WP_PASS="..."
+wrathplus --server 127.0.0.1:13724 --account AGENTSCOUT --password-env WP_PASS \
+  --realm "AzerothCore" --agent-port 17980 [--agent-contract wrathbench]
+```
 
-## What existed before this work
+### 2. Run & score an eval
 
-- **Lua:** Lua 5.1 with about 1,090 API functions, no taint model by design: `issecure()` is
-  always true and protected calls (target, cast, use action, interact) work from any script.
-  Movement verbs are the exception (binding bodies only).
-- **Login:** `--server`, `--account` with `--password-env`/`--password-stdin`, `--realm`,
-  `--character`, `--enter-world` (see [Client setup](https://github.com/artivus-labs/wrathplus/blob/main/docs/CLIENT-SETUP.md)).
-- **Probes:** launch-time env hooks (`WOW_PROBE_LUA`, `WOW_PROBE_CHAT`, `WOW_LIVE_SHOT`, …)
-  run scripted checks; they are not an interactive surface.
-- **Windows:** the shipped client always opens a window; background runs only push it behind.
-  The only window-less build is the test `headless_client()`, without a GPU.
-- **No external control surface** yet: no socket, HTTP or MCP.
+```sh
+cd agents/example
 
-The earlier control contract is on [AZEROTHBENCH](AZEROTHBENCH); this page supersedes its
-plans where they differ (for example, the web view and per-agent clients).
+# $0 smoke test
+bun run agent eval run --driver stub --url http://127.0.0.1:17985 --token-file /path/to/token --allow-existing
 
-## Three tiers (Shannon, 2026-11-02)
+# Standard direct-driving run (fresh level-1 character created at CharSelect, WrathBench contract enforced)
+bun run agent eval run --driver claude --model sonnet \
+  --url http://127.0.0.1:17985 --token-file /path/to/token \
+  --character Sonnetrun --fresh
 
-An agent is three loops at three speeds, each able to reach down into the one below:
+# List runs or deterministically re-score any recorded wrath-session/1 directory offline
+bun run agent eval list
+bun run agent eval score <state-home>/evals/<run-id>/session
+```
 
-| Tier | Speed | What it does | Today |
-|---|---|---|---|
-| **Realtime** | every frame | A state machine / behaviour tree in the client's Lua, in the spirit of Playerbots but built for intervention at tricky decision boundaries: fighting, looting, following, walking a route, pathing to nodes. Mechanical. | `wp.engine` modules the agent writes (#46) |
-| **Fast decision / policy** | ~1 s | Jev ([TypeSafe System One](https://typesafe.ai/blog/introducing-system-one-models-and-jev)): picks among the planner's intents given the plan and a compact game state; makes the trickier calls where information is limited; ranks priorities; is fast enough to drive low-level actions directly when they are fiddly to encode. Flags when the plan has stalled. | `agents/example` `policy.ts` (choice over intents + a stalled noul) |
-| **Slow reasoning** | turns, with thinking | An LLM (Sonnet 5.5) plans and strategises, sets the plan and the intents for the fast tier, and extends the realtime tier: new behaviours, new handling for states it learns about (stop standing in the fire: update the combat strategy to check for it and move). | `agents/example` planner, `set_plan` / `fast_loop_status` tools |
+Open **http://127.0.0.1:17900/evals** while a run is active to watch the live MJPEG stream, zone map, rubric bars, quest checklist, merged activity feed, and record MP4 clips (auto-stopped when the eval finishes).
 
-Example: a quest giver nearby is a realtime matter (walk over, take it, if not in combat). Levelling a profession through the auction house is the planner's: "mine, smelt, sell what I don't need, buy materials, craft to level". Jev takes that plan and picks intents step by step (and the occasional fiddly low-level action), while pathing to nodes and selecting them stays mechanical.
+### 3. Build custom agents, evals, or model drivers
 
-## The agent engine: Playerbots as template
+- **Custom agent over MCP:** spawn `bun run agents/mcp/src/index.ts` with `WRATHPLUS_AGENT_URL`, `WRATHPLUS_AGENT_TOKEN` (or `WRATHPLUS_AGENT_TOKEN_FILE`), optional `WOW_AGENT_CONTRACT=wrathbench`, and optional `WRATHPLUS_SESSION_DIR`. Close stdin on exit to finalize `manifest.json`.
+- **Custom agent over HTTP:** call `GET /status`, `POST /lua`, `GET /events?since=N&wait_ms=25000`, `GET /screenshot`, `GET /point`, `GET /nearby`, and `GET/PUT/DELETE /files/<module>` with `Authorization: Bearer $WOW_AGENT_TOKEN`.
+- **Custom eval scenario:** add an `EvalDefinition` and deterministic rubric scorer in `agents/console/server/evals.ts`, register it in `EVALS`, and run with `--eval <your-eval@1>`.
+- **Custom model driver:** implement `EvalDriver` (`agents/example/src/evals/types.ts`), register it in `EVAL_DRIVERS` (`agents/example/src/evals/runner.ts`), and add its default model in `agents/example/src/evals/cli.ts`.
 
-mod-playerbots' engine (`src/Bot/Engine`, about 2.5k lines of its 264k) is the starting point
-for the Lua environment:
+## Design principles & three-tier model
 
-- **Triggers** are checked on their own intervals; a firing trigger queues actions at a
-  **relevance** (heals 10–30, interrupts 40, dispels 50, emergencies 90).
-- Each tick pops the highest-relevance action that is useful and possible; actions chain
-  **prerequisites**, **alternatives** and **continuers**; one action executes per tick
-  (about 100 ms in combat).
-- **Strategies** are named bundles of triggers and actions, toggled with `+tank`, `-dps`;
-  combat, non-combat, dead and reaction (interrupt) states each have their own set.
-- **Values** are cached, settable world-state reads; settable ones double as memory.
-- **Chat commands are triggers**, which is how master commands reach bots.
-
-What we don't copy, because it reads server knowledge a client lacks: other players' threat
-tables, grid scans of every nearby object, the spawn and quest databases, teleport/revive
-shortcuts and server-side pathing. Our values come from what the client sees.
-
-## WrathBench
-
-- Agents write TypeScript snippets against the `wrath-mcp` SDK; the `mod-wrathbench` module
-  in the worldserver plays a parked session and returns only client-visible packets as JSON.
-- Methodology: the server is truth; client parity; the model is the only variable; record
-  signals and derive scores offline; widening the contract is a major version.
-- Episodes (`e90`, `e360`), probing campaigns (e.g. a five-agent Deadmines party), a level
-  ladder, a run collector and a dashboard with a live map.
-- **Integration plan:** WrathPlus agents join as a harness that is not WrathBench's runner,
-  writing WrathBench's run records so its collector, dashboard and ladder work unchanged. They
-  form their own comparability group (Lua + pixels). Later, mod-wrathbench in our server image
-  lets WrathBench's server-side signals run against our realm.
-
-## Open questions
-
-- **Pathfinding** ([#68](https://github.com/artivus-labs/wrathplus/issues/68)): WrathBench's
-  `moveTo` uses the server navmesh; do our agents get pathfinding, and from where?
-- **Comparability:** how WrathPlus agents appear on WrathBench's ladder (with Mark).
-- **Headless capacity:** how many clients fit on one machine (measured in #61).
+- **Everything goes through the client:** agents observe only what a 3.3.5a client sees (and in `--agent-contract wrathbench` mode, zero realm/server assists) and act through stock handlers + client Lua.
+- **One agent, one client, one account:** each agent owns its own headless client and control port; shared canonical ownership locks prevent overlapping drivers.
+- **Pixels as well as text:** screenshots (`take_screenshot`), live MJPEG streams, MP4 recording, and 3D pixel raycasting (`world_point`) support multimodal and vision-based agents alongside Lua/text loops.
+- **Three speeds (for autonomous harnesses like `agents/example`):**
+  1. **Realtime (every frame):** client-side Lua modules (`wp.engine`, `wp.values`, `wp.goals`) handle mechanical combat, movement, and looting.
+  2. **Fast decision (~1 s, optional):** Jev (`policy.ts`, when `TYPESAFE_API_KEY` is set) picks among registered intents and flags stalled plans.
+  3. **Slow reasoning (turns):** an LLM plans, quests, reflects on scorecards/ledgers, and edits/hot-reloads its own Lua modules.

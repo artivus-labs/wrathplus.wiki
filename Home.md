@@ -2,10 +2,12 @@
 
 Reference notes for developers working on WrathPlus, a native 3.3.5a (build 12340) client. Pages cite the stock client (`0x…` addresses are Wow.exe 12340 unless labelled 1.12) and link to code on `main`.
 
-Getting started lives in the repo: [Client setup](https://github.com/artivus-labs/wrathplus/blob/main/docs/CLIENT-SETUP.md) · [Contributing](https://github.com/artivus-labs/wrathplus/blob/main/docs/CONTRIBUTING.md). Open work is tracked in [issues](https://github.com/artivus-labs/wrathplus/issues) and on the [WrathPlus project board](https://github.com/users/artivus-labs/projects/4).
+Getting started lives in the repo: [Client setup](https://github.com/artivus-labs/wrathplus/blob/main/docs/CLIENT-SETUP.md) · [Open beta](https://github.com/artivus-labs/wrathplus/blob/main/docs/BETA.md) · [Linux headless](https://github.com/artivus-labs/wrathplus/blob/main/docs/LINUX-HEADLESS.md) · [Agent console](https://github.com/artivus-labs/wrathplus/blob/main/agents/console/README.md) · [MCP server](https://github.com/artivus-labs/wrathplus/blob/main/agents/mcp/README.md) · [Contributing](https://github.com/artivus-labs/wrathplus/blob/main/docs/CONTRIBUTING.md). Open work is tracked in [issues](https://github.com/artivus-labs/wrathplus/issues) and on the [WrathPlus project board](https://github.com/users/artivus-labs/projects/4).
 
 ## Project and method
-- [Agents and evals](Agents-and-Evals) — how AI agents play WrathPlus, and the WrathBench plan
+- [Agents and evals](Agents-and-Evals) — headless clients, MCP server, Agent Console, eval runner, and custom agents/evals
+- [WrathBench integration](WrathBench-Integration) — WrathPlus × WrathBench contracts, `wrath-session/1`, and shared workstreams
+- [wrath-mcp parity](https://github.com/artivus-labs/wrathplus/blob/main/docs/WRATH-MCP-PARITY.md) — tool-by-tool parity with WrathBench's `wrath-mcp`
 - [AZEROTHBENCH](AZEROTHBENCH) — AzerothBench client fork
 - [METHOD](https://github.com/artivus-labs/wrathplus/blob/main/docs/METHOD.md) — how WrathPlus is built
 - [EXPERIENCE](EXPERIENCE) — Client experience

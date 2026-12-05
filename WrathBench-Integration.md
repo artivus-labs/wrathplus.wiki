@@ -32,49 +32,28 @@ Tracking: epic [#240](https://github.com/artivus-labs/wrathplus/issues/240), one
 
 ### A. The client as a drop-in for WrathBench
 
-- **A1. wrath-mcp tool parity.** ([#230](https://github.com/artivus-labs/wrathplus/issues/230)) Our MCP server offers wrath-mcp's tool surface (`run_snippet`,
-  `recent_events`, `state_summary`, scratchpad, program files and routines, `search_reference`,
-  the multi-character tools) on top of ours, so WrathBench's evals run unchanged with our client
-  underneath. Start from a tool-by-tool diff against wrath-mcp's `sdk/API.md` and `CONTRACTS.md`.
-- **A2. Session records.** ([#231](https://github.com/artivus-labs/wrathplus/issues/231)) A `wrath-session/1` writer, so WrathBench's scorer, inspector and
-  viewer read our runs as they are.
-- **A3. Contract mode.** ([#232](https://github.com/artivus-labs/wrathplus/issues/232)) A per-run switch that turns off our assists (realm services and routes,
-  `AgentServices`, `point`) so a run stays within WrathBench's observation contract. Assists stay
-  on by default for everyone else.
-- **A4. Pixels to mouse and keyboard.** ([#233](https://github.com/artivus-labs/wrathplus/issues/233)) A raw input channel on the control port (mouse move,
-  click, drag, wheel, keys, text) driving the real UI as a person does, with pixels as the only
-  observation. This is the VLA-style lane only a real client can offer.
+- **A1. wrath-mcp tool parity.** ([#230](https://github.com/artivus-labs/wrathplus/issues/230)) — **Shipped on `main`.** Our MCP server (`agents/mcp`) serves wrath-mcp's tool surface (`run_snippet`, `state_summary`, scratchpad, `.lua` file tools, plus `read_events`, `client_status`, `search_lua`, `read_lua_doc`, `take_screenshot`, `world_point`). See [docs/WRATH-MCP-PARITY.md](https://github.com/artivus-labs/wrathplus/blob/main/docs/WRATH-MCP-PARITY.md).
+- **A2. Session records.** ([#231](https://github.com/artivus-labs/wrathplus/issues/231)) — **Shipped on `main` (#302).** `SessionWriter` + `SessionSampler` in `agents/mcp/src/session/` write `wrath-session/1` records (`session.json`, zstd-compressed `trace/`, `events/`, `calls/`, finalized to `manifest.json` on clean stdin-EOF exit) with token and foreign-chat scrubbing.
+- **A3. Contract mode.** ([#232](https://github.com/artivus-labs/wrathplus/issues/232)) — **Shipped on `main`.** `--agent-contract wrathbench` + `WOW_AGENT_CONTRACT=wrathbench` turns off assists that exceed stock 3.3.5a observation and enforces `X-Agent-Contract: wrathbench` (HTTP 409 on mismatch). See [BETA.md — Contract mode](https://github.com/artivus-labs/wrathplus/blob/main/docs/BETA.md#contract-mode).
+- **A4. Pixels to mouse and keyboard.** ([#233](https://github.com/artivus-labs/wrathplus/issues/233)) — *Planned.* A raw input channel on the control port (mouse move, click, drag, wheel, keys, text) driving the real UI as a person does, with pixels as the only observation. This is the VLA-style lane only a real client can offer.
 
-### B. Any AzerothCore ([#234](https://github.com/artivus-labs/wrathplus/issues/234))
+### B. Any AzerothCore ([#234](https://github.com/artivus-labs/wrathplus/issues/234)) — **Shipped on `main`**
 
-Everything runs on vanilla AzerothCore. Our modules (`mod-agent-nav`, `mod-party-quest-share`,
-`mod-llm-chatter`) are optional extras, detected and used when present. This keeps the local
-"game environment for your own agents" use simple, and leaves room for an eval axis where an agent
-commands a team of Playerbots.
+Everything runs on vanilla AzerothCore (including isolated dedicated eval realms). Our modules (`mod-agent-nav`, `mod-party-quest-share`, `mod-llm-chatter`) are optional extras, detected and used when present.
 
-### C. Reference agent on our MCP ([#235](https://github.com/artivus-labs/wrathplus/issues/235))
+### C. Eval runner & reference drivers ([#235](https://github.com/artivus-labs/wrathplus/issues/235)) — **Shipped on `main` (#303)**
 
-A port of WrathBench's own eval agent (its runner loop, prompt and program loop) running through
-our MCP server: the simple, comparable baseline. Our existing agents stay as examples of designs
-with and without MCP; researchers and users build their own, so evals test agent designs as much
-as models.
+`bun run agent eval <run|list|score>` runs `northshire-goldshire@1` on the WrathPlus lane with strict fresh-character start preconditions, independent wall-clock & gameplay-idle watchdogs, pluggable `EvalDriver` implementations (`claude`, `stub`, with additional model drivers plugging into the same runner), deterministic 0–100 rubric scoring, and offline `wrath-session/1` re-scoring.
 
 ### D. New evals, contributed to WrathBench
 
-- **D1. Exploration.** ([#236](https://github.com/artivus-labs/wrathplus/issues/236)) A derivation over existing session records (zones and areas discovered,
-  distinct subzones, flight paths learned, continents reached, time to the first capital), then an
-  episode proposal. WrathBench's own vision names navigation and travel as the known weakness.
-- **D2. Pixels lane.** ([#237](https://github.com/artivus-labs/wrathplus/issues/237)) The same episodes played through A4, next to the packet lane.
+- **D1. Exploration.** ([#236](https://github.com/artivus-labs/wrathplus/issues/236)) — *Planned.* A derivation over existing session records (zones and areas discovered, distinct subzones, flight paths learned, continents reached, time to the first capital), then an episode proposal.
+- **D2. Pixels lane.** ([#237](https://github.com/artivus-labs/wrathplus/issues/237)) — *Planned.* The same episodes played through A4, next to the packet lane.
 
 ### E. Console and run tracking
 
-- **E1. Console.** ([#238](https://github.com/artivus-labs/wrathplus/issues/238)) Grow our live view into a console: WrathBench's console features (map of
-  agents, jump to an agent, navigate and search its logs) embedded or iframed, working from
-  session records so it serves both stacks.
-- **E2. Run tracking.** ([#239](https://github.com/artivus-labs/wrathplus/issues/239)) W&B-style tracking of whatever an agent is scored on: rubric values over
-  time, runs and models compared, and credit assignment, i.e. which change or decision moved
-  which rubric. Our judge's ledger (champion and candidate per module, effect sizes per
-  objective) is a first credit signal to generalise. A spike in its own right; scope with Shard.
+- **E1. Console.** ([#238](https://github.com/artivus-labs/wrathplus/issues/238)) — **Shipped on `main` (#303, #304, #305).** SolidJS Agent Console (`agents/console`, served by `bun run agent dashboard` on `:17900`) with fleet overview, continent & zone maps, live MJPEG video streams, MP4 recording (`Record` button + `Recordings` panel), searchable planner logs, and `/evals` leaderboard + live eval monitoring & recording.
+- **E2. Run tracking.** ([#239](https://github.com/artivus-labs/wrathplus/issues/239)) — *In progress.* Multi-model comparisons, rubric trends over time, and credit assignment building on eval runs and the Judge ledger.
 
 ## Phases
 
